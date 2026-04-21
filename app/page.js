@@ -8,11 +8,11 @@ const TEST_PASSWORD = "Tcs@2026";
 /* ── Dashboard Data ───────────────────────────────────────────────────────── */
 const sidebarSections = [
   { label: "MAIN",    items: [{ id:"dashboard",label:"Dashboard",icon:"grid"},{ id:"analytics",label:"Usage analytics",icon:"chart"}] },
-  { label: "CONTROL", items: [{ id:"control",label:"Machine control",icon:"settings"},{ id:"machines",label:"All machines",icon:"list",badge:"5",badgeTone:"green"}] },
-  { label: "MONITOR", items: [{ id:"inventory",label:"Inventory",icon:"box",badge:"2",badgeTone:"red"},{ id:"alerts",label:"Alerts",icon:"bell",badge:"8",badgeTone:"red"}] }
+  { label: "CONTROL", items: [{ id:"control",label:"Machine control",icon:"settings"},{ id:"machines",label:"All machines",icon:"list",badge:"3",badgeTone:"green"}] },
+  { label: "MONITOR", items: [{ id:"inventory",label:"Inventory",icon:"box",badge:"2",badgeTone:"red"},{ id:"alerts",label:"Alerts",icon:"bell",badge:"5",badgeTone:"red"}] }
 ];
 const screenMeta = {
-  dashboard:  { title:"Dashboard",         subtitle:"Welcome back – all 5 machines online, system healthy" },
+  dashboard:  { title:"Dashboard",         subtitle:"Welcome back – all 3 machines online, system healthy" },
   analytics:  { title:"Usage analytics",   subtitle:"Monitor demand, consumption and peak periods across your fleet." },
   control:    { title:"Machine control",   subtitle:"Send commands, trigger workflows and manage connected brewers." },
   machines:   { title:"All machines",      subtitle:"Review machine health, water level and activity from one place." },
@@ -23,8 +23,34 @@ const metricCards = [
   { label:"Temperature",      value:"92",  unit:"°C",   chip:"Normal range",      chipTone:"green",  icon:"temp",    tone:"blue"   },
   { label:"Cups brewed today",value:"138", unit:"cups", chip:"+12% vs yesterday", chipTone:"blue",   icon:"cup",     tone:"green"  },
   { label:"Energy usage",     value:"4.2", unit:"kWh",  chip:"−8% vs average",   chipTone:"green",  icon:"bolt",    tone:"amber"  },
-  { label:"Active machines",  value:"5",   unit:"/ 5",  chip:"All online",        chipTone:"green",  icon:"machine", tone:"purple" }
+  { label:"Active machines",  value:"3",   unit:"/ 3",  chip:"All online",        chipTone:"green",  icon:"machine", tone:"purple" }
 ];
+const DEMO_SENSOR_READING = {
+  user:"NONE",
+  deviceId:"BrewIQ_Device",
+  airTemp:27,
+  humidity:58,
+  waterTemp:92,
+  level:75,
+  leak:false,
+  timestamp:null,
+  status:"normal",
+  statusText:"Demo sensor data"
+};
+const IOT_POLL_MS = Math.max(2000, Number(process.env.NEXT_PUBLIC_IOT_POLL_MS) || 5000);
+
+const hasNumber = (value) => Number.isFinite(Number(value));
+const fmtNumber = (value, decimals = 0) => {
+  if (!hasNumber(value)) return "--";
+  return Number(value).toFixed(decimals).replace(/\.0+$/,"");
+};
+const fmtPercent = (value) => hasNumber(value) ? `${Math.round(Number(value))}%` : "--";
+const clampPercent = (value) => hasNumber(value) ? Math.max(0, Math.min(100, Number(value))) : 0;
+const fmtTime = (value) => {
+  if (!value) return "Waiting for AWS data";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleTimeString([], {hour:"2-digit", minute:"2-digit", second:"2-digit"});
+};
 const weeklyConsumption  = [{label:"Mon",value:58},{label:"Tue",value:64},{label:"Wed",value:68},{label:"Thu",value:84,peak:true},{label:"Fri",value:72},{label:"Sat",value:76},{label:"Sun",value:79}];
 const monthlyConsumption = [{label:"W1",value:54},{label:"W2",value:67},{label:"W3",value:73},{label:"W4",value:86,peak:true}];
 const aiSuggestions = [
@@ -82,8 +108,7 @@ const refillData = [
 const downtimeData = [
   {machine:"Office Espresso 01",reason:"Descaling cycle",     duration:"22 min",date:"Apr 14",tone:"amber"},
   {machine:"Lobby Machine",     reason:"Leak sensor trigger", duration:"48 min",date:"Apr 12",tone:"red"},
-  {machine:"Breakroom Unit",    reason:"Firmware update",     duration:"15 min",date:"Apr 10",tone:"blue"},
-  {machine:"Floor 3 Espresso",  reason:"Bean jam",            duration:"31 min",date:"Apr 8", tone:"red"}
+  {machine:"Breakroom Unit",    reason:"Firmware update",     duration:"15 min",date:"Apr 10",tone:"blue"}
 ];
 const userActivityData = {unique:47, sessions:138, avgPerUser:2.9};
 const topUsers = [
@@ -101,7 +126,6 @@ const inventoryGlobalItems = [
   {id:"milk",    name:"Milk",         icon:"bolt",    pct:20, qty:"2.0 L",   maxQty:"10 L",    dailyUse:"0.80 L/day",  daysLeft:0.5, tone:"red",   status:"crit"},
   {id:"sugar",   name:"Sugar",        icon:"spark",   pct:55, qty:"2.75 kg", maxQty:"5.0 kg",  dailyUse:"0.15 kg/day", daysLeft:3.7, tone:"green", status:"ok"  },
   {id:"cups",    name:"Cups",         icon:"cup",     pct:38, qty:"380 pcs", maxQty:"1000 pcs",dailyUse:"45 pcs/day",  daysLeft:1.7, tone:"amber", status:"warn"},
-  {id:"stirrers",name:"Stirrers",     icon:"machine", pct:72, qty:"720 pcs", maxQty:"1000 pcs",dailyUse:"30 pcs/day",  daysLeft:4.8, tone:"green", status:"ok"  },
 ];
 
 const consumptionHistory = [
@@ -110,7 +134,6 @@ const consumptionHistory = [
   {item:"milk",    label:"Milk",        unit:"L/day",  tone:"red",   data:[0.75,0.82,0.78,0.91,0.85,0.76,0.80]},
   {item:"sugar",   label:"Sugar",       unit:"kg/day", tone:"green", data:[0.13,0.15,0.14,0.17,0.16,0.14,0.15]},
   {item:"cups",    label:"Cups",        unit:"pcs/day",tone:"amber", data:[42,48,45,58,52,44,46]},
-  {item:"stirrers",label:"Stirrers",    unit:"pcs/day",tone:"green", data:[28,32,30,38,34,29,31]},
 ];
 
 const daysMax = 7;
@@ -118,22 +141,17 @@ const refillHistory = [
   {item:"Coffee Beans",icon:"cup",    qty:"2.0 kg",  date:"Apr 14, 9:00 AM", by:"Abinav S",  machine:"All Machines"},
   {item:"Milk",        icon:"bolt",   qty:"10 L",    date:"Apr 16, 7:30 AM", by:"Priya K",   machine:"Lobby Machine"},
   {item:"Water",       icon:"droplet",qty:"20 L",    date:"Apr 15, 2:00 PM", by:"Auto-fill", machine:"All Machines"},
-  {item:"Cups",        icon:"cup",    qty:"500 pcs", date:"Apr 13, 11:00 AM",by:"Ravi M",    machine:"Floor 3 Espresso"},
+  {item:"Cups",        icon:"cup",    qty:"500 pcs", date:"Apr 13, 11:00 AM",by:"Ravi M",    machine:"Breakroom Unit"},
   {item:"Sugar",       icon:"spark",  qty:"3.0 kg",  date:"Apr 10, 3:00 PM", by:"Sneha T",   machine:"All Machines"},
-  {item:"Stirrers",    icon:"machine",qty:"400 pcs", date:"Apr 8, 10:00 AM", by:"Arjun B",   machine:"All Machines"},
 ];
 
 const machineInventories = [
   {id:1,name:"Office Espresso 01",location:"3rd Floor, Wing A",  status:"brewing", rate:"32 cups/day",lastRefill:"Apr 14, 9 AM",
-   items:[{name:"Coffee Beans",pct:65,tone:"blue"},{name:"Water",pct:75,tone:"green"},{name:"Milk",pct:20,tone:"red"},{name:"Sugar",pct:55,tone:"blue"},{name:"Cups",pct:38,tone:"amber"},{name:"Stirrers",pct:72,tone:"green"}]},
+   items:[{name:"Coffee Beans",pct:65,tone:"blue"},{name:"Water",pct:75,tone:"green"},{name:"Milk",pct:20,tone:"red"},{name:"Sugar",pct:55,tone:"blue"},{name:"Cups",pct:38,tone:"amber"}]},
   {id:2,name:"Lobby Machine",     location:"Ground Floor, Lobby",status:"idle",    rate:"28 cups/day",lastRefill:"Apr 16, 7 AM",
-   items:[{name:"Coffee Beans",pct:45,tone:"amber"},{name:"Water",pct:60,tone:"blue"},{name:"Milk",pct:12,tone:"red"},{name:"Sugar",pct:70,tone:"green"},{name:"Cups",pct:55,tone:"blue"},{name:"Stirrers",pct:80,tone:"green"}]},
+   items:[{name:"Coffee Beans",pct:45,tone:"amber"},{name:"Water",pct:60,tone:"blue"},{name:"Milk",pct:12,tone:"red"},{name:"Sugar",pct:70,tone:"green"},{name:"Cups",pct:55,tone:"blue"}]},
   {id:3,name:"Breakroom Unit",    location:"2nd Floor, Breakroom",status:"cleaning",rate:"18 cups/day",lastRefill:"Apr 12, 2 PM",
-   items:[{name:"Coffee Beans",pct:80,tone:"green"},{name:"Water",pct:35,tone:"amber"},{name:"Milk",pct:60,tone:"blue"},{name:"Sugar",pct:40,tone:"amber"},{name:"Cups",pct:25,tone:"red"},{name:"Stirrers",pct:65,tone:"blue"}]},
-  {id:4,name:"Floor 3 Espresso",  location:"3rd Floor, Wing B",  status:"idle",    rate:"22 cups/day",lastRefill:"Apr 11, 10 AM",
-   items:[{name:"Coffee Beans",pct:90,tone:"green"},{name:"Water",pct:85,tone:"green"},{name:"Milk",pct:45,tone:"amber"},{name:"Sugar",pct:75,tone:"green"},{name:"Cups",pct:68,tone:"blue"},{name:"Stirrers",pct:90,tone:"green"}]},
-  {id:5,name:"Conference Room 2", location:"4th Floor, Conf. Room",status:"offline",rate:"8 cups/day", lastRefill:"Apr 9, 3 PM",
-   items:[{name:"Coffee Beans",pct:30,tone:"amber"},{name:"Water",pct:20,tone:"red"},{name:"Milk",pct:50,tone:"blue"},{name:"Sugar",pct:85,tone:"green"},{name:"Cups",pct:78,tone:"green"},{name:"Stirrers",pct:55,tone:"blue"}]},
+   items:[{name:"Coffee Beans",pct:80,tone:"green"},{name:"Water",pct:35,tone:"amber"},{name:"Milk",pct:60,tone:"blue"},{name:"Sugar",pct:40,tone:"amber"},{name:"Cups",pct:25,tone:"red"}]},
 ];
 
 const DAYS_LABELS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
@@ -142,23 +160,17 @@ const DAYS_LABELS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 const INITIAL_MACHINES = [
   {id:1,name:"Office Espresso 01",location:"3rd Floor, Wing A",  status:"brewing", isOn:true, temp:92,locked:false,maintenance:false,cleanDue:true, recipe:{strength:"medium",size:"regular",milk:"normal"}},
   {id:2,name:"Lobby Machine",     location:"Ground Floor, Lobby",status:"idle",    isOn:true, temp:88,locked:false,maintenance:false,cleanDue:false,recipe:{strength:"strong", size:"large",  milk:"extra"}},
-  {id:3,name:"Breakroom Unit",    location:"2nd Floor, Breakroom",status:"cleaning",isOn:true, temp:75,locked:false,maintenance:false,cleanDue:false,recipe:{strength:"mild",   size:"small",  milk:"none"}},
-  {id:4,name:"Floor 3 Espresso",  location:"3rd Floor, Wing B",  status:"idle",    isOn:true, temp:90,locked:true, maintenance:false,cleanDue:false,recipe:{strength:"medium",size:"regular",milk:"normal"}},
-  {id:5,name:"Conference Room 2", location:"4th Floor, Conf. Room",status:"offline",isOn:false,temp:0, locked:false,maintenance:false,cleanDue:false,recipe:{strength:"strong", size:"regular",milk:"normal"}}
+  {id:3,name:"Breakroom Unit",    location:"2nd Floor, Breakroom",status:"cleaning",isOn:true, temp:75,locked:false,maintenance:false,cleanDue:false,recipe:{strength:"mild",   size:"small",  milk:"none"}}
 ];
 
 /* ── Alerts Data ──────────────────────────────────────────────────────────── */
 const INITIAL_ALERTS = [
   {id:1, severity:"critical",title:"Low Water Level",       icon:"temp",    machine:"Office Espresso 01",sensor:"Ultrasonic level sensor",  time:"2 min ago",   desc:"Water tank at 15%. Refill needed to continue operation.",                                   resolved:false},
   {id:2, severity:"warning", title:"Low Coffee Beans",      icon:"cup",     machine:"Lobby Machine",      sensor:"Load cell sensor",         time:"8 min ago",   desc:"Bean hopper at 18%, below the 25% reorder threshold.",                                    resolved:false},
-  {id:3, severity:"critical",title:"Leakage Detected",      icon:"warning", machine:"Floor 3 Espresso",   sensor:"Moisture sensor",          time:"12 min ago",  desc:"Moisture sensor triggered under unit. Immediate inspection required.",                     resolved:false},
   {id:4, severity:"critical",title:"Overheating",           icon:"temp",    machine:"Breakroom Unit",     sensor:"NTC thermistor",           time:"18 min ago",  desc:"Boiler temperature at 104°C — above 98°C safe limit. Auto-shutdown initiated.",           resolved:false},
-  {id:5, severity:"critical",title:"High Current / Power Fault",icon:"bolt",machine:"Conference Room 2",  sensor:"Current sensor",           time:"25 min ago",  desc:"Drawing 14.2A — 42% above normal draw. Possible electrical fault.",                       resolved:true},
   {id:6, severity:"info",    title:"Cleaning Cycle Overdue",icon:"spark",   machine:"Office Espresso 01", sensor:"Brew counter",             time:"1 hr ago",    desc:"Cleaning overdue by 2 days. 486 brews since last clean cycle.",                           resolved:false},
   {id:7, severity:"info",    title:"Descaling Required",    icon:"settings",machine:"Lobby Machine",      sensor:"Flow rate sensor",         time:"2 hrs ago",   desc:"Calcium buildup detected. Descaling recommended to maintain performance.",               resolved:false},
-  {id:8, severity:"critical",title:"Machine Offline",       icon:"machine", machine:"Floor 3 Espresso",   sensor:"Network heartbeat",        time:"3 hrs ago",   desc:"Lost connectivity. Last seen 3 hours ago. Check power and network connection.",           resolved:false},
-  {id:9, severity:"warning", title:"Brew Failure",          icon:"cup",     machine:"Breakroom Unit",     sensor:"Piezo pressure sensor",    time:"4 hrs ago",   desc:"Brew cycle failed — insufficient pressure (0.8 Bar, min 1.5 Bar required).",             resolved:true},
-  {id:10,severity:"warning", title:"Door Open / Unauthorized Access",icon:"warning",machine:"Conference Room 2",sensor:"Reed switch sensor",time:"5 hrs ago",   desc:"Enclosure opened without maintenance mode active. Security alert logged.",               resolved:false}
+  {id:9, severity:"warning", title:"Brew Failure",          icon:"cup",     machine:"Breakroom Unit",     sensor:"Piezo pressure sensor",    time:"4 hrs ago",   desc:"Brew cycle failed — insufficient pressure (0.8 Bar, min 1.5 Bar required).",             resolved:true}
 ];
 
 /* ── Icons ────────────────────────────────────────────────────────────────── */
@@ -282,35 +294,56 @@ function MetricCard({ item, index }) {
   );
 }
 
-function DashboardContent({ range, setRange }) {
+function DashboardContent({ range, setRange, liveReading, liveStatus }) {
   const chartData = range==="weekly" ? weeklyConsumption : monthlyConsumption;
   const maxVal    = Math.max(...chartData.map(d=>d.value));
+  const reading = liveReading || DEMO_SENSOR_READING;
+  const levelPct = clampPercent(reading.level);
+  const leakDetected = Boolean(reading.leak);
+  const statusTone = leakDetected ? "red" : reading.status==="warning" ? "amber" : liveStatus.state==="live" ? "green" : "blue";
+  const statusCopy = liveStatus.state==="error"
+    ? `Live data unavailable - ${liveStatus.message}`
+    : liveStatus.state==="idle"
+      ? "Connecting to AWS DynamoDB for live sensor data"
+      : leakDetected
+        ? "Leak detected by moisture sensor - inspect the machine"
+        : reading.status==="warning"
+          ? "Low water level from live sensor feed"
+          : liveStatus.state==="demo"
+            ? "AWS DynamoDB not configured - showing demo sensor data"
+            : "Live AWS IoT data received - machine operating normally";
+  const liveMetricCards = [
+    { label:"Air temperature", value:fmtNumber(reading.airTemp,1), unit:"deg C", chip:liveStatus.state==="live"?"Live from AWS":"Demo fallback", chipTone:liveStatus.state==="live"?"green":"blue", icon:"temp", tone:"blue" },
+    { label:"Humidity",        value:fmtNumber(reading.humidity,0), unit:"%",     chip:"DHT11 sensor", chipTone:"blue", icon:"droplet", tone:"green" },
+    { label:"Water temp",      value:fmtNumber(reading.waterTemp,1),unit:"deg C", chip:hasNumber(reading.waterTemp)&&Number(reading.waterTemp)>98?"High":"Normal range", chipTone:hasNumber(reading.waterTemp)&&Number(reading.waterTemp)>98?"red":"green", icon:"temp", tone:"amber" },
+    { label:"Water level",     value:fmtNumber(reading.level,0),    unit:"%",     chip:leakDetected?"Leak detected":Number(reading.level)<30?"Low level":"No leak", chipTone:leakDetected?"red":Number(reading.level)<30?"amber":"green", icon:leakDetected?"warning":"droplet", tone:leakDetected?"red":"purple" }
+  ];
   return (
     <div className="page-stack">
-      <section className="status-banner" style={{"--delay":"40ms"}}>
+      <section className={`status-banner status-banner--${statusTone}`} style={{"--delay":"40ms"}}>
         <span className="status-banner__dot"/>
-        <strong>Normal operation — all 5 machines online, system healthy</strong>
+        <strong>{statusCopy}</strong>
       </section>
       <section className="metrics-grid">
-        {metricCards.map((item,i) => <MetricCard item={item} index={i} key={item.label}/>)}
+        {liveMetricCards.map((item,i) => <MetricCard item={item} index={i} key={item.label}/>)}
       </section>
       <section className="dashboard-grid dashboard-grid--top">
         <article className="panel-card" style={{"--delay":"120ms"}}>
-          <div className="panel-card__header"><h3>Live machine status</h3><div className="chip chip--blue">Brewing</div></div>
+          <div className="panel-card__header"><h3>Live machine status</h3><div className={`chip chip--${statusTone==="red"?"red":statusTone==="amber"?"amber":"green"}`}>{reading.statusText || "Normal operation"}</div></div>
           <div className="machine-info">
             <CoffeeVisual/>
             <div>
-              <div className="machine-title">Office Espresso 01</div>
-              <div className="info-row"><span>Status</span>     <div className="chip chip--blue">Brewing</div></div>
-              <div className="info-row"><span>Water level</span><strong>75%</strong></div>
-              <div className="info-row"><span>Pressure</span>   <strong>2.4 Bar</strong></div>
-              <div className="info-row"><span>Last brew</span>  <strong>10:15 AM</strong></div>
+              <div className="machine-title">{reading.deviceId || "BrewIQ_Device"}</div>
+              <div className="info-row"><span>User</span>        <strong>{reading.user || "NONE"}</strong></div>
+              <div className="info-row"><span>Water level</span><strong>{fmtPercent(reading.level)}</strong></div>
+              <div className="info-row"><span>Leak sensor</span> <div className={`chip chip--${leakDetected?"red":"green"}`}>{leakDetected?"Detected":"Clear"}</div></div>
+              <div className="info-row"><span>Last update</span> <strong>{fmtTime(reading.timestamp)}</strong></div>
             </div>
           </div>
           <div className="sensor-box">
-            <div className="sensor-box__head"><span>Water level — 75%</span><span>Ultrasonic level sensor</span></div>
-            <div className="sensor-box__track"><div className="sensor-box__fill"/></div>
-            <p>Sensors: NTC thermistor · Hall-effect flow meter · Piezo transducer</p>
+            <div className="sensor-box__head"><span>Water level - {fmtPercent(reading.level)}</span><span>Ultrasonic level sensor</span></div>
+            <div className="sensor-box__track"><div className="sensor-box__fill" style={{"--meter-width":`${levelPct}%`}}/></div>
+            <p>Sensors: DHT11 air temp/humidity, DS18B20 water temp, moisture leak sensor</p>
           </div>
         </article>
         <article className="panel-card" style={{"--delay":"180ms"}}>
@@ -385,8 +418,6 @@ function DashboardContent({ range, setRange }) {
 
 /* ── Analytics ────────────────────────────────────────────────────────────── */
 function AnalyticsContent() {
-  const hMax = Math.max(...hourlyUsage.map(d=>d.cups));
-  const dMax = Math.max(...dailyUsageData.map(d=>d.value));
   const eMax = Math.max(...energyData.map(d=>d.value));
   const periods = [
     {key:"today",label:"Today",     ...analyticsCups.today},
@@ -412,26 +443,8 @@ function AnalyticsContent() {
         </div>
       </section>
 
-      {/* Peak Usage + Beverage Trends */}
-      <section className="dashboard-grid dashboard-grid--top">
-        <article className="panel-card" style={{"--delay":"140ms"}}>
-          <div className="panel-card__header"><h3>Peak Usage Time</h3></div>
-          <div className="hourly-chart-wrap">
-            <div className="hourly-chart" style={{gridTemplateColumns:`repeat(${hourlyUsage.length},minmax(0,1fr))`}}>
-              {hourlyUsage.map((item,i) => (
-                <div className="hourly-chart__item" key={item.hour}>
-                  <div className={`hourly-chart__bar${item.peak?" is-peak":""}`} style={{"--bar-height":`${(item.cups/hMax)*100}%`,"--delay":`${160+i*35}ms`}}/>
-                  <span>{item.hour}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="peak-info">
-            <span className="peak-badge">9–10 AM · Peak (72 cups)</span>
-            <span className="peak-badge">3–4 PM · 2nd Peak (52 cups)</span>
-          </div>
-        </article>
-        <article className="panel-card" style={{"--delay":"200ms"}}>
+      {/* Beverage Trends */}
+      <article className="panel-card" style={{"--delay":"140ms"}}>
           <div className="panel-card__header"><h3>Beverage Trends</h3><div className="chip chip--purple">This Month</div></div>
           <div className="beverage-list">
             {beverageTrends.map((item,i) => (
@@ -444,26 +457,6 @@ function AnalyticsContent() {
               </div>
             ))}
           </div>
-        </article>
-      </section>
-
-      {/* Daily Usage Graph */}
-      <article className="panel-card" style={{"--delay":"260ms"}}>
-        <div className="panel-card__header"><h3>Daily Usage — Last 14 Days</h3><div className="chip chip--blue">Cups served</div></div>
-        <div className="daily-chart-wrap">
-          <div className="daily-chart" style={{gridTemplateColumns:`repeat(${dailyUsageData.length},minmax(0,1fr))`}}>
-            {dailyUsageData.map((item,i) => (
-              <div className="daily-chart__item" key={item.label}>
-                <div className={`daily-chart__bar${item.peak?" is-peak":""}`} style={{"--bar-height":`${(item.value/dMax)*100}%`,"--delay":`${280+i*30}ms`}}/>
-                <span>{item.label}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-        <div className="chart-legend">
-          <div><span className="chart-legend__swatch chart-legend__swatch--light"/>Daily cups</div>
-          <div><span className="chart-legend__swatch chart-legend__swatch--strong"/>Peak days</div>
-        </div>
       </article>
 
       {/* Energy + Runtime */}
@@ -963,6 +956,8 @@ const STATUS_LABELS = {brewing:"Brewing",idle:"Idle",cleaning:"Cleaning",offline
 function AllMachinesContent() {
   const criticalCount = (items) => items.filter(i => i.tone==="red").length;
   const warnCount     = (items) => items.filter(i => i.tone==="amber").length;
+  const totalMachines = machineInventories.length;
+  const onlineMachines = machineInventories.filter(m => m.status !== "offline").length;
 
   return (
     <div className="page-stack">
@@ -972,8 +967,8 @@ function AllMachinesContent() {
         <div className="analytics-kpi-grid">
           <div className="kpi-card">
             <div className="kpi-card__period">Total Machines</div>
-            <div className="kpi-card__value">5</div>
-            <div className="kpi-card__row"><span className="kpi-change kpi-change--up">4 Online</span></div>
+            <div className="kpi-card__value">{totalMachines}</div>
+            <div className="kpi-card__row"><span className="kpi-change kpi-change--up">{onlineMachines} Online</span></div>
           </div>
           <div className="kpi-card">
             <div className="kpi-card__period">Critical Alerts</div>
@@ -1059,6 +1054,8 @@ export default function Page() {
   const [activeScreen, setActiveScreen] = useState("dashboard");
   const [range,        setRange]        = useState("weekly");
   const [menuOpen,     setMenuOpen]     = useState(false);
+  const [liveReading,  setLiveReading]  = useState(DEMO_SENSOR_READING);
+  const [liveStatus,   setLiveStatus]   = useState({state:"idle", message:"Waiting for AWS data"});
 
   useEffect(() => {
     const onResize = () => { if (window.innerWidth > 980) setMenuOpen(false); };
@@ -1066,13 +1063,53 @@ export default function Page() {
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
+  useEffect(() => {
+    if (!user) return;
+
+    let cancelled = false;
+
+    const loadReading = async () => {
+      try {
+        const response = await fetch("/api/iot/latest", { cache:"no-store" });
+        const data = await response.json();
+        if (cancelled) return;
+
+        if (data.ok && data.reading) {
+          setLiveReading(data.reading);
+          setLiveStatus({state:"live", message:"Live AWS data"});
+          return;
+        }
+
+        if (data.configured === false) {
+          setLiveReading(DEMO_SENSOR_READING);
+          setLiveStatus({state:"demo", message:data.message || "DynamoDB not configured"});
+          return;
+        }
+
+        setLiveStatus({state:"error", message:data.message || "No sensor data found"});
+      } catch (error) {
+        if (!cancelled) {
+          setLiveStatus({state:"error", message:error instanceof Error ? error.message : "Unable to load IoT data"});
+        }
+      }
+    };
+
+    loadReading();
+    const timer = window.setInterval(loadReading, IOT_POLL_MS);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [user]);
+
   if (!user) return <LoginScreen onLogin={setUser}/>;
 
   const copy     = screenMeta[activeScreen];
   const initials = user.name.split(" ").map(w=>w[0]).join("").toUpperCase().slice(0,2);
 
   const renderContent = () => {
-    if (activeScreen==="dashboard") return <DashboardContent range={range} setRange={setRange}/>;
+    if (activeScreen==="dashboard") return <DashboardContent range={range} setRange={setRange} liveReading={liveReading} liveStatus={liveStatus}/>;
     if (activeScreen==="analytics") return <AnalyticsContent/>;
     if (activeScreen==="control")   return <MachineControlContent/>;
     if (activeScreen==="alerts")    return <AlertsPageContent/>;
